@@ -6,7 +6,7 @@ TINEAR는 차량에서 사용하기 위해 만든 Android 로컬 음악 플레�
 
 ## 올인원 설치 및 업데이트
 
-[서명된 APK 다운로드](https://github.com/imleesg/tinear/releases/download/v1.12-car-update/TINEAR-1.12-widget-signed.apk) · [차량용 업데이트 릴리스](https://github.com/imleesg/tinear/releases/tag/v1.12-car-update)
+[서명된 APK 다운로드](https://github.com/imleesg/tinear-public/releases/download/v1.12-car-update/TINEAR-1.12-widget-signed.apk) · [차량용 업데이트 릴리스](https://github.com/imleesg/tinear-public/releases/tag/v1.12-car-update)
 
 1. 저장소에 접근할 수 있는 GitHub 계정으로 로그인해 `TINEAR-1.12-widget-signed.apk`를 다운로드합니다.
 2. APK를 USB 메모리 등으로 올인원에 옮기고, 올인원의 파일 관리자에서 APK를 엽니다.
@@ -35,7 +35,7 @@ APK는 Android 8.0(API 26) 이상에서 실행되며, ARM64(`arm64-v8a`)와 32�
 저장소를 복제한 뒤 프로젝트 루트에서 실행합니다. SDK가 다른 위치에 설치돼 있다면 `ANDROID_HOME` 경로를 실제 설치 위치로 바꾸세요.
 
 ```bash
-git clone https://github.com/imleesg/tinear.git
+git clone https://github.com/imleesg/tinear-public.git
 cd tinear
 export ANDROID_HOME="$HOME/Android/Sdk"
 ./build.sh
