@@ -37,6 +37,7 @@ struct SharedAudio {
     playing: AtomicBool,
     stop_flag: AtomicBool,
     duck_gain_bits: AtomicU64,
+    output_gain_bits: AtomicUsize,
     sample_rate: AtomicUsize,
     channels: AtomicUsize,
     bits_per_sample: AtomicUsize,
@@ -54,6 +55,7 @@ impl SharedAudio {
             playing: AtomicBool::new(false),
             stop_flag: AtomicBool::new(true),
             duck_gain_bits: AtomicU64::new(1.0_f64.to_bits()),
+            output_gain_bits: AtomicUsize::new(1.0_f32.to_bits() as usize),
             sample_rate: AtomicUsize::new(48_000),
             channels: AtomicUsize::new(2),
             bits_per_sample: AtomicUsize::new(24),
@@ -72,6 +74,17 @@ impl SharedAudio {
     fn duck_gain(&self) -> f32 {
         f64::from_bits(self.duck_gain_bits.load(Ordering::Relaxed)) as f32
     }
+}
+
+// Compress only the boosted peaks above the knee, leaving the 0 dB path untouched.
+fn boost_sample(sample: f32, gain: f32) -> f32 {
+    let amplified = sample * gain;
+    let magnitude = amplified.abs();
+    if magnitude <= 0.8 {
+        return amplified;
+    }
+    let excess = magnitude - 0.8;
+    (0.8 + 0.2 * excess / (0.2 + excess)).copysign(amplified)
 }
 
 struct FlacCallback {
@@ -94,6 +107,7 @@ impl AudioOutputCallback for FlacCallback {
         }
 
         let gain = self.shared.duck_gain();
+        let boost = f32::from_bits(self.shared.output_gain_bits.load(Ordering::Relaxed) as u32);
         let mut ring = self.shared.ring.lock().unwrap();
         // 실제로 출력한 프레임만 재생 시간에 반영
         let available = (ring.len() / 2).min(frames.len()) as u64;
@@ -106,9 +120,13 @@ impl AudioOutputCallback for FlacCallback {
             .played_frames
             .fetch_add(available, Ordering::Relaxed);
         for frame in frames.iter_mut() {
-            let l = ring.pop_front().unwrap_or(0.0) * gain;
-            let r = ring.pop_front().unwrap_or(0.0) * gain;
-            *frame = (l, r);
+            let l = ring.pop_front().unwrap_or(0.0);
+            let r = ring.pop_front().unwrap_or(0.0);
+            *frame = if boost == 1.0 {
+                (l * gain, r * gain)
+            } else {
+                (boost_sample(l, boost) * gain, boost_sample(r, boost) * gain)
+            };
         }
         DataCallbackResult::Continue
     }
@@ -783,6 +801,21 @@ pub extern "system" fn Java_com_carflac_tui_NativeEngine_prev(
         JNI_FALSE
     }
 }
+#[no_mangle]
+pub extern "system" fn Java_com_carflac_tui_NativeEngine_setOutputBoost(
+    _env: JNIEnv,
+    _cls: JClass,
+    decibels: jint,
+) {
+    let gain = 10.0_f32.powf(decibels.clamp(0, 6) as f32 / 20.0);
+    state()
+        .lock()
+        .unwrap()
+        .shared
+        .output_gain_bits
+        .store(gain.to_bits() as usize, Ordering::Relaxed);
+}
+
 #[no_mangle]
 pub extern "system" fn Java_com_carflac_tui_NativeEngine_setDucking(
     _env: JNIEnv,

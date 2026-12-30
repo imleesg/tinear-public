@@ -32,15 +32,14 @@ import androidx.compose.ui.unit.*
 import kotlinx.coroutines.*
 import java.io.File
 
-private val bg=Color(0xff111014)
-private val panel=Color(0xff1b1920)
-private val raised=Color(0xff292633)
-private val ink=Color(0xfff5f1fa)
-private val dim=Color(0xffb9b4c3)
-// Muted lavender accent and restrained warm charcoal surfaces, without costly blur.
-private val mint=Color(0xffc9b9f3)
-private val selected=Color(0xff393149)
-private val rounded=RoundedCornerShape(24.dp)
+private val bg=Color(0xff111113)
+private val panel=Color(0xff19191d)
+private val raised=Color(0xff292a32)
+private val ink=Color(0xfff4f5f5)
+private val dim=Color(0xffb9bac5)
+private val mint=Color(0xffb8c7ff)
+private val selected=Color(0xff252c43)
+private val rounded=RoundedCornerShape(12.dp)
 @OptIn(ExperimentalCoroutinesApi::class)
 private val artIO=Dispatchers.IO.limitedParallelism(1)
 
@@ -95,7 +94,7 @@ private fun clock(ms:Long)="${ms/60000}:"+((ms/1000)%60).toString().padStart(2,'
     }
 }
 @Composable private fun Cover(tags:Tags,mod:Modifier){
-    Box(mod.clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(Color(0xff3b304d),Color(0xff272534),Color(0xff14121b)))),contentAlignment=Alignment.Center){
+    Box(mod.clip(RoundedCornerShape(20.dp)).background(Brush.linearGradient(listOf(Color(0xff343d61),Color(0xff22263a),Color(0xff151622)))),contentAlignment=Alignment.Center){
         val art=tags.art
         if(art!=null) Image(art.asImageBitmap(),"앨범 표지",Modifier.fillMaxSize(),contentScale=ContentScale.Fit)
         else Canvas(Modifier.fillMaxSize()){
@@ -108,19 +107,67 @@ private fun clock(ms:Long)="${ms/60000}:"+((ms/1000)%60).toString().padStart(2,'
         }
     }
 }
+@Composable private fun PlaybackDock(t: Track, tags: Tags, expand: () -> Unit, toggle: () -> Unit, next: () -> Unit) {
+    val loaded = t.path.isNotEmpty()
+    val progress = if (t.total > 0) (t.ms.toFloat() / t.total).coerceIn(0f, 1f) else 0f
+    val playing = t.state == "PLAY"
+    Column(Modifier.fillMaxWidth().clip(rounded).background(raised)) {
+        Box(Modifier.fillMaxWidth().height(3.dp).background(panel)) {
+            Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(mint))
+        }
+        Row(Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 10.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.weight(1f).fillMaxHeight().clickable(onClick = expand),
+                verticalAlignment = Alignment.CenterVertically) {
+                Cover(tags, Modifier.size(48.dp))
+                Column(Modifier.weight(1f).padding(horizontal = 10.dp)) {
+                    Line(tags.title.ifBlank { if (loaded) t.file.nameWithoutExtension else "재생할 곡을 선택하세요" },
+                        n = 15, bold = true)
+                    Line(tags.artist.ifBlank { if (loaded) t.format else "재생 화면 열기" }, color = dim, n = 12)
+                }
+            }
+            IconButton(onClick = toggle, enabled = loaded) {
+                Icon(painterResource(if (playing) R.drawable.ic_w_pause else R.drawable.ic_w_play),
+                    if (playing) "일시정지" else "재생", Modifier.size(28.dp), mint)
+            }
+            IconButton(onClick = next, enabled = loaded) {
+                Icon(painterResource(R.drawable.ic_w_next), "다음 곡", Modifier.size(25.dp), ink)
+            }
+        }
+    }
+}
+
 @Composable private fun Player(t:Track,tags:Tags,mod:Modifier,compact:Boolean,expand:()->Unit,act:(()->Unit)->Unit,sideArt:Boolean=false){
     val loaded=t.path.isNotEmpty()
     val dsd=t.format.startsWith("DSD")
     val prefix=if(dsd)"" else "FLAC   "
     val title=tags.title.ifEmpty{if(loaded)t.file.nameWithoutExtension else "재생할 곡을 선택하세요"}
     val artist=listOf(tags.artist,tags.album).filter{it.isNotBlank()}.joinToString("  ·  ").ifBlank{if(loaded)t.file.parentFile?.name.orEmpty() else "내부 저장소  /  USB"}
-    BoxWithConstraints(mod.clip(rounded).background(panel).padding(16.dp)){
+    BoxWithConstraints(mod.clip(rounded).background(
+        Brush.verticalGradient(listOf(Color(0xff202235), bg, bg))
+    ).padding(horizontal = 18.dp, vertical = 14.dp)){
         val short=compact||maxHeight<380.dp
         val small=maxHeight<265.dp
         Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally){
             if(!small)Row(verticalAlignment=Alignment.CenterVertically){
                 Line(when(t.state){"PLAY"->"●  NOW PLAYING";"PAUSE"->"Ⅱ  PAUSED";else->"TINEAR  /  LOCAL"},Modifier.weight(1f),mint,12,true)
                 Line(if(loaded)t.number else "LOCAL",color=dim,n=13)
+            }
+            var drag by remember(t.path){mutableStateOf<Float?>(null)}
+            val fraction=drag ?: if(t.total>0)(t.ms.toFloat()/t.total).coerceIn(0f,1f) else 0f
+            @Composable fun SeekBar() = Row(Modifier.fillMaxWidth().height(40.dp),verticalAlignment=Alignment.CenterVertically){
+                Line(clock(drag?.let{(it*t.total).toLong()}?:t.ms),color=dim,n=12)
+                Slider(value=fraction,onValueChange={drag=it},enabled=loaded&&t.total>0,
+                    modifier=Modifier.weight(1f).padding(horizontal=6.dp),
+                    colors=SliderDefaults.colors(thumbColor=mint,activeTrackColor=mint,inactiveTrackColor=raised),
+                    onValueChangeFinished={
+                        drag?.let { pos->
+                            val target=(pos*t.total).toLong().coerceIn(0L,(t.total-1).coerceAtLeast(0L))
+                            act{NativeEngine.seek(t.path,target)}
+                        }
+                        drag=null
+                    })
+                Line(clock(t.total),color=dim,n=12)
             }
             if(sideArt)Column(Modifier.weight(1f).fillMaxWidth().clickable(onClick=expand),verticalArrangement=Arrangement.Center){
                 Text(title,color=ink,fontSize=25.sp,fontWeight=FontWeight.Bold,maxLines=2,overflow=TextOverflow.Ellipsis)
@@ -142,26 +189,13 @@ private fun clock(ms:Long)="${ms/60000}:"+((ms/1000)%60).toString().padStart(2,'
                 Box(Modifier.weight(1f).fillMaxWidth().padding(vertical=12.dp).clickable(onClick=expand),contentAlignment=Alignment.Center){
                     Cover(tags,Modifier.aspectRatio(1f,true))
                 }
+                SeekBar()
+                Spacer(Modifier.height(6.dp))
                 Text(title,color=ink,fontSize=24.sp,fontWeight=FontWeight.SemiBold,maxLines=2,overflow=TextOverflow.Ellipsis,textAlign=TextAlign.Center)
                 Line(artist,color=dim,n=15)
-                if(loaded)Line(prefix+t.format.replace("/","   ·   "),Modifier.padding(top=4.dp),mint,13)
+                if(loaded)Line(prefix+t.format.replace("/","   ·   "),Modifier.padding(top=4.dp, bottom=10.dp),dim,12)
             }
-            var drag by remember(t.path){mutableStateOf<Float?>(null)}
-            val fraction=drag ?: if(t.total>0)(t.ms.toFloat()/t.total).coerceIn(0f,1f) else 0f
-            Row(Modifier.fillMaxWidth().height(40.dp),verticalAlignment=Alignment.CenterVertically){
-                Line(clock(drag?.let{(it*t.total).toLong()}?:t.ms),color=dim,n=12)
-                Slider(value=fraction,onValueChange={drag=it},enabled=loaded&&t.total>0,
-                    modifier=Modifier.weight(1f).padding(horizontal=6.dp),
-                    colors=SliderDefaults.colors(thumbColor=mint,activeTrackColor=mint,inactiveTrackColor=raised),
-                    onValueChangeFinished={
-                        drag?.let { pos->
-                            val target=(pos*t.total).toLong().coerceIn(0L,(t.total-1).coerceAtLeast(0L))
-                            act{NativeEngine.seek(t.path,target)}
-                        }
-                        drag=null
-                    })
-                Line(clock(t.total),color=dim,n=12)
-            }
+            if (sideArt || short) SeekBar()
             Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically){
                 @Composable fun Key(res:Int,label:String,primary:Boolean=false,run:()->Unit){
                     Box(Modifier.size(if(primary)64.dp else 48.dp).clip(CircleShape)
@@ -186,10 +220,10 @@ private fun readQueue():QueueSnapshot {
 }
 
 @Composable private fun Segment(text:String,active:Boolean,onClick:()->Unit,modifier:Modifier=Modifier) {
-    Box(modifier.height(44.dp).clip(RoundedCornerShape(16.dp))
-        .background(if(active)selected else Color.Transparent)
-        .clickable(onClick=onClick),contentAlignment=Alignment.Center) {
+    Box(modifier.height(46.dp).clickable(onClick=onClick),contentAlignment=Alignment.Center) {
         Line(text,color=if(active)mint else dim,n=14,bold=active)
+        if (active) Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth(0.45f)
+            .height(2.dp).background(mint))
     }
 }
 
@@ -197,6 +231,7 @@ private fun readQueue():QueueSnapshot {
 @Composable private fun Library(refresh:Int,screenActive:Boolean){
     val ctx=LocalContext.current
     val prefs=remember{ctx.getSharedPreferences("library",0)}
+    var boostDb by remember { mutableIntStateOf(prefs.getInt("output_boost_db", 0)) }
     var dir by rememberSaveable{mutableStateOf(prefs.getString("dir","").orEmpty())}
     var full by rememberSaveable{mutableStateOf(false)}
     var queueMode by rememberSaveable{mutableStateOf(false)}
@@ -205,6 +240,7 @@ private fun readQueue():QueueSnapshot {
     var t by remember{mutableStateOf(Track())}
     var queue by remember{mutableStateOf(QueueSnapshot())}
     var confirmClear by remember{mutableStateOf(false)}
+    var showOptions by remember{mutableStateOf(false)}
     val scope=rememberCoroutineScope()
     val jobs=remember{Dispatchers.IO.limitedParallelism(1)}
     val folderList=rememberLazyListState()
@@ -306,10 +342,11 @@ private fun readQueue():QueueSnapshot {
     }
     @Composable fun FileRow(e:Entry,now:Boolean,allowAdd:Boolean,onPlay:()->Unit){
         var menu by remember(e.path){mutableStateOf(false)}
-        Row(Modifier.fillMaxWidth().height(64.dp)
+        val rowHeight = if (allowAdd) Modifier.height(64.dp) else Modifier.heightIn(min = 52.dp)
+        Row(Modifier.fillMaxWidth().then(rowHeight)
             .padding(horizontal=8.dp,vertical=3.dp).clip(RoundedCornerShape(14.dp))
             .background(if(now)selected else Color.Transparent)
-            .clickable(onClick=onPlay).padding(horizontal=14.dp),verticalAlignment=Alignment.CenterVertically){
+            .clickable(onClick=onPlay).padding(horizontal=14.dp, vertical=if (allowAdd) 0.dp else 5.dp),verticalAlignment=Alignment.CenterVertically){
             if(e.dir)Canvas(Modifier.size(24.dp)){
                 val c=Color(0xffdec28f)
                 drawRoundRect(c,Offset(0f,size.height*.27f),androidx.compose.ui.geometry.Size(size.width,size.height*.6f),androidx.compose.ui.geometry.CornerRadius(5f))
@@ -317,7 +354,12 @@ private fun readQueue():QueueSnapshot {
             }else Icon(painterResource(if(now&&t.state=="PLAY")R.drawable.ic_w_pause else R.drawable.ic_w_note),
                 if(now)"현재 재생곡" else null,Modifier.size(24.dp),if(now)mint else dim)
             Column(Modifier.weight(1f).padding(horizontal=12.dp)){
-                Line(if(e.dir)e.name else e.name.substringBeforeLast('.'),color=if(now)mint else ink,n=16,bold=now)
+                if (allowAdd) {
+                    Line(if(e.dir)e.name else e.name.substringBeforeLast('.'),color=if(now)mint else ink,n=16,bold=now)
+                } else {
+                    Text(e.name, color = if (now) mint else ink, fontSize = 13.sp,
+                        lineHeight = 16.sp, fontWeight = if (now) FontWeight.Bold else FontWeight.Normal)
+                }
                 if(!e.dir) Line(if(now)"현재 곡  ·  "+File(e.path).parentFile?.name.orEmpty()
                     else File(e.path).parentFile?.name.orEmpty(),color=dim,n=12)
             }
@@ -373,7 +415,16 @@ private fun readQueue():QueueSnapshot {
             Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
                 Line("재생 대기열  ·  "+queue.paths.size+"곡",Modifier.weight(1f).padding(start=6.dp),ink,17,true)
                 if(queue.paths.isNotEmpty()){
-                    Chip("현재곡"){focusTick++}
+                    Chip(if (boostDb == 0) "출력 0 dB" else "출력 +$boostDb dB") {
+                boostDb = when (boostDb) {
+                    0 -> 3
+                    3 -> 6
+                    else -> 0
+                }
+                prefs.edit().putInt("output_boost_db", boostDb).apply()
+                NativeEngine.setOutputBoost(boostDb)
+            }
+            Chip("현재곡"){focusTick++}
                     Chip("비우기"){confirmClear=true}
                 }
             }
@@ -387,12 +438,12 @@ private fun readQueue():QueueSnapshot {
             }else BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()){
                 val statusIndex=(t.number.substringBefore('/').toIntOrNull()?:0)-1
                 val current=if(list.getOrNull(statusIndex)==path)statusIndex else list.indexOf(path)
-                val inset=if(current>=0)((maxHeight-64.dp)/2).coerceAtLeast(0.dp)else 0.dp
-                // Recenter when the playback item changes; users can freely scroll between changes.
+                val bottomInset = if (current >= 0) (maxHeight - 52.dp).coerceAtLeast(0.dp) else 0.dp
+                // Leave room to align the last track with the top of the viewport.
                 LaunchedEffect(current,path,maxHeight,focusTick){
                     if(current>=0)queueList.scrollToItem(current)
                 }
-                LazyColumn(Modifier.fillMaxSize(),state=queueList,contentPadding=PaddingValues(vertical=inset)){
+                LazyColumn(Modifier.fillMaxSize(),state=queueList,contentPadding=PaddingValues(bottom=bottomInset)){
                     itemsIndexed(list){index,item->
                         val e=Entry(File(item).name,item,false)
                         FileRow(e,index==current,false){command("queue_play",item,index,showQueue=true)}
@@ -403,11 +454,12 @@ private fun readQueue():QueueSnapshot {
     }
     @Composable fun Browser(mod:Modifier){
         Column(mod.clip(rounded).background(panel)){
-            Row(Modifier.fillMaxWidth().padding(8.dp).clip(RoundedCornerShape(18.dp)).background(bg).padding(4.dp),
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp),
                 horizontalArrangement=Arrangement.spacedBy(4.dp)){
                 Segment("폴더",!queueMode,{queueMode=false},Modifier.weight(1f))
                 Segment("재생목록",queueMode,{queueMode=true;focusTick++},Modifier.weight(1f))
             }
+            HorizontalDivider(color = raised)
             if(queueMode)QueueBrowser(Modifier.weight(1f).fillMaxWidth())
             else FolderBrowser(Modifier.weight(1f).fillMaxWidth())
         }
@@ -418,18 +470,41 @@ private fun readQueue():QueueSnapshot {
         confirmButton={TextButton(onClick={confirmClear=false;command("clear_queue")}){Text("비우기")}},
         dismissButton={TextButton(onClick={confirmClear=false}){Text("취소")}})
     Column(Modifier.fillMaxSize().background(bg).safeDrawingPadding().padding(horizontal=12.dp)){
-        Row(Modifier.fillMaxWidth().heightIn(min=54.dp).horizontalScroll(rememberScrollState()),verticalAlignment=Alignment.CenterVertically){
-            Line("TINEAR",Modifier.padding(end=12.dp),mint,19,true)
-            Line("HI-FI",Modifier.padding(end=6.dp),dim,11,true)
-            Spacer(Modifier.width(8.dp))
-            Chip("위젯"){CarFlacWidget.pin(ctx)}
-            Chip("저장소"){navigate("")}
-            Chip("현재곡"){queueMode=true;full=false;focusTick++}
-            Chip(if(full)"목록" else "표지"){full=!full}
+        Row(Modifier.fillMaxWidth().heightIn(min = 56.dp), verticalAlignment = Alignment.CenterVertically) {
+            Line(if (full) "재생 중" else "TINEAR", Modifier.weight(1f).padding(start = 4.dp), ink, 21, true)
+            Chip(if (full) "목록" else "현재곡") {
+                if (full) full = false else { queueMode = true; focusTick++ }
+            }
+            Box {
+                Chip("메뉴") { showOptions = true }
+                DropdownMenu(expanded = showOptions, onDismissRequest = { showOptions = false }) {
+                    DropdownMenuItem(text = { Text("저장소") }, onClick = {
+                        showOptions = false
+                        navigate("")
+                    })
+                    DropdownMenuItem(text = { Text("재생 화면") }, onClick = {
+                        showOptions = false
+                        full = true
+                    })
+                    DropdownMenuItem(text = { Text(if (boostDb == 0) "출력 0 dB" else "출력 +$boostDb dB") },
+                        onClick = {
+                            boostDb = when (boostDb) {
+                                0 -> 3
+                                3 -> 6
+                                else -> 0
+                            }
+                            prefs.edit().putInt("output_boost_db", boostDb).apply()
+                            NativeEngine.setOutputBoost(boostDb)
+                        })
+                    DropdownMenuItem(text = { Text("위젯 추가") }, onClick = {
+                        showOptions = false
+                        CarFlacWidget.pin(ctx)
+                    })
+                }
+            }
         }
         if(t.state=="READ_ERROR")Line("음원 읽기 실패 · 저장소 확인 후 재생을 누르세요",color=Color(0xffffca84),n=14)
         BoxWithConstraints(Modifier.weight(1f).fillMaxWidth().padding(bottom=12.dp)){
-            val miniHeight=if(maxHeight>500.dp)242.dp else 202.dp
             if(full && maxWidth>maxHeight && maxWidth>=540.dp)Row(Modifier.fillMaxSize(),
                 horizontalArrangement=Arrangement.spacedBy(14.dp),verticalAlignment=Alignment.CenterVertically){
                 Box(Modifier.weight(.46f).fillMaxHeight().clickable{full=false},contentAlignment=Alignment.Center){
@@ -438,11 +513,12 @@ private fun readQueue():QueueSnapshot {
                 Player(t,tags,Modifier.weight(.54f).fillMaxHeight(),false,{full=false},::act,true)
             }else if(full)Player(t,tags,Modifier.fillMaxSize(),false,{full=false},::act)
             else if(maxWidth>=600.dp && maxWidth>maxHeight)Row(Modifier.fillMaxSize(),horizontalArrangement=Arrangement.spacedBy(12.dp)){
-                Player(t,tags,Modifier.weight(.45f).fillMaxHeight(),false,{full=true},::act)
-                Browser(Modifier.weight(.55f).fillMaxHeight())
+                Browser(Modifier.weight(.58f).fillMaxHeight())
+                Player(t,tags,Modifier.weight(.42f).fillMaxHeight(),false,{full=true},::act)
             }else Column(Modifier.fillMaxSize(),verticalArrangement=Arrangement.spacedBy(10.dp)){
                 Browser(Modifier.weight(1f).fillMaxWidth())
-                Player(t,tags,Modifier.fillMaxWidth().height(miniHeight),true,{full=true},::act)
+                PlaybackDock(t, tags, { full = true }, { act { PlaybackService.control("toggle") } },
+                    { act { PlaybackService.control("next") } })
             }
         }
     }

@@ -5,19 +5,19 @@
  <LinearLayout android:id="@+id/w_info_box" android:orientation="horizontal"
   android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1" android:gravity="center_vertical">
   <ImageView android:id="@+id/w_art" android:layout_width="62dp" android:layout_height="match_parent"
-   android:scaleType="fitCenter" android:contentDescription="앨범 표지" android:src="@drawable/ic_w_note"/>
+   android:scaleType="fitCenter" android:background="@drawable/widget_art_bg" android:clipToOutline="true" android:contentDescription="앨범 표지" android:src="@drawable/ic_w_note"/>
   <LinearLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="wrap_content"
    android:layout_marginStart="10dp" android:orientation="vertical">
-   <TextView android:id="@+id/w_title" android:text="@string/app_name" android:textStyle="bold" android:textColor="#F4F6FA" android:textSize="17sp" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:layout_width="match_parent" android:layout_height="wrap_content"/>
-   <TextView android:id="@+id/w_meta" android:text="로컬 음악 열기" android:textColor="#BCCAD7" android:textSize="13sp" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:layout_width="match_parent" android:layout_height="wrap_content"/>
-   <TextView android:id="@+id/w_pcm" android:text="FLAC" android:textColor="#75EFD3" android:textSize="11sp" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+   <TextView android:id="@+id/w_title" android:text="@string/app_name" android:textStyle="bold" android:textColor="#F4F5F5" android:textSize="17sp" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+   <TextView android:id="@+id/w_meta" android:text="로컬 음악 열기" android:textColor="#B9BAC5" android:textSize="13sp" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:layout_width="match_parent" android:layout_height="wrap_content"/>
+   <TextView android:id="@+id/w_pcm" android:text="FLAC" android:textColor="#B8C7FF" android:textSize="11sp" android:includeFontPadding="false" android:maxLines="1" android:ellipsize="end" android:layout_width="match_parent" android:layout_height="wrap_content"/>
   </LinearLayout>
  </LinearLayout>
  <LinearLayout android:id="@+id/w_time" android:layout_width="match_parent" android:layout_height="32dp" android:gravity="center_vertical" android:orientation="horizontal">
-  <TextView android:id="@+id/w_elapsed" android:text="0:00" android:textColor="#B9C6D1" android:textSize="11sp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+  <TextView android:id="@+id/w_elapsed" android:text="0:00" android:textColor="#B9BAC5" android:textSize="11sp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
   <FrameLayout android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent" android:layout_marginHorizontal="6dp" android:layoutDirection="ltr">
    <ProgressBar android:id="@+id/w_progress" style="?android:attr/progressBarStyleHorizontal"
-    android:layout_width="match_parent" android:layout_height="6dp" android:layout_gravity="center_vertical"
+    android:layout_width="match_parent" android:layout_height="4dp" android:layout_gravity="center_vertical"
     android:progressDrawable="@drawable/widget_progress" android:progressTint="@null" android:indeterminate="false"/>
    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent" android:orientation="horizontal">
     <TextView android:id="@+id/w_seek_0" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"/>
@@ -63,12 +63,12 @@
     <TextView android:id="@+id/w_seek_40" android:layout_width="0dp" android:layout_weight="1" android:layout_height="match_parent"/>
    </LinearLayout>
   </FrameLayout>
-  <TextView android:id="@+id/w_remain" android:text="0:00" android:textColor="#B9C6D1" android:textSize="11sp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
+  <TextView android:id="@+id/w_remain" android:text="0:00" android:textColor="#B9BAC5" android:textSize="11sp" android:layout_width="wrap_content" android:layout_height="wrap_content"/>
  </LinearLayout>
  <LinearLayout android:layout_width="match_parent" android:layout_height="48dp" android:orientation="horizontal" android:gravity="center">
   <ImageView android:id="@+id/w_open" android:src="@drawable/ic_w_list" android:contentDescription="음악 목록" android:layout_height="48dp" android:padding="10dp" android:layout_width="0dp" android:layout_weight="1"/>
   <ImageView android:id="@+id/w_prev" android:src="@drawable/ic_w_prev" android:contentDescription="이전 곡" android:layout_height="48dp" android:padding="10dp" android:layout_width="0dp" android:layout_weight="1"/>
-  <ImageView android:id="@+id/w_play" android:src="@drawable/ic_w_play" android:contentDescription="재생" android:layout_height="48dp" android:padding="10dp" android:layout_width="48dp" android:background="@drawable/widget_circle_play" android:tint="#10242A"/>
+  <ImageView android:id="@+id/w_play" android:src="@drawable/ic_w_play" android:contentDescription="재생" android:layout_height="48dp" android:padding="10dp" android:layout_width="48dp" android:background="@drawable/widget_circle_play" android:tint="#111113"/>
   <ImageView android:id="@+id/w_next" android:src="@drawable/ic_w_next" android:contentDescription="다음 곡" android:layout_height="48dp" android:padding="10dp" android:layout_width="0dp" android:layout_weight="1"/>
   <ImageView android:id="@+id/w_stop" android:src="@drawable/ic_w_stop" android:contentDescription="정지" android:layout_height="48dp" android:padding="10dp" android:layout_width="0dp" android:layout_weight="1"/>
  </LinearLayout>

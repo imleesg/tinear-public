@@ -8,6 +8,8 @@ import android.media.AudioAttributes
 import android.media.AudioFocusRequest
 import android.media.AudioManager
 import android.os.IBinder
+import android.os.SystemClock
+import android.view.KeyEvent
 import android.support.v4.media.session.MediaSessionCompat
 import android.support.v4.media.session.PlaybackStateCompat
 class PlaybackService : Service() {
@@ -22,10 +24,39 @@ private val sample=object:Runnable {
 private lateinit var audioManager: AudioManager
 private lateinit var focusRequest: AudioFocusRequest
 private lateinit var mediaSession: MediaSessionCompat
+private val playbackUpdates = object : Runnable {
+    override fun run() {
+        publishPlaybackState()
+        monitor.postDelayed(this, 500L)
+    }
+}
+
+private fun publishPlaybackState() {
+    val status = NativeEngine.pollStatus().split('|')
+    val state = when (status.firstOrNull()) {
+        "PLAY" -> PlaybackStateCompat.STATE_PLAYING
+        "PAUSE" -> PlaybackStateCompat.STATE_PAUSED
+        else -> PlaybackStateCompat.STATE_STOPPED
+    }
+    val position = status.getOrNull(4)?.toLongOrNull() ?: 0L
+    mediaSession.setPlaybackState(
+        PlaybackStateCompat.Builder()
+            .setActions(
+                PlaybackStateCompat.ACTION_PLAY or PlaybackStateCompat.ACTION_PAUSE or
+                    PlaybackStateCompat.ACTION_PLAY_PAUSE or PlaybackStateCompat.ACTION_STOP or
+                    PlaybackStateCompat.ACTION_SKIP_TO_NEXT or PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
+            )
+            .setState(state, position, if (state == PlaybackStateCompat.STATE_PLAYING) 1f else 0f,
+                SystemClock.elapsedRealtime())
+            .build()
+    )
+}
+
 override fun onCreate() {
 super.onCreate()
 diagnostic("service_start v1.12")
 monitor.post(sample)
+NativeEngine.setOutputBoost(getSharedPreferences("library", MODE_PRIVATE).getInt("output_boost_db", 0))
 audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
 focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
 .setAudioAttributes(
@@ -41,6 +72,21 @@ handleFocus(change)
 .build()
 mediaSession = MediaSessionCompat(this, "TINEAR").apply {
 setCallback(object : MediaSessionCompat.Callback() {
+override fun onMediaButtonEvent(mediaButtonIntent: Intent): Boolean {
+    @Suppress("DEPRECATION")
+    val event = mediaButtonIntent.getParcelableExtra<KeyEvent>(Intent.EXTRA_KEY_EVENT)
+        ?: return super.onMediaButtonEvent(mediaButtonIntent)
+    val operation = when (event.keyCode) {
+        KeyEvent.KEYCODE_MEDIA_PAUSE -> "pause"
+        KeyEvent.KEYCODE_MEDIA_STOP -> "stop"
+        KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE -> "toggle"
+        else -> return super.onMediaButtonEvent(mediaButtonIntent)
+    }
+    if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+        command(operation)
+    }
+    return true
+}
 override fun onPlay() {
 diagnostic("media_Play")
 CarFlacWidget.schedule(this@PlaybackService)
@@ -64,19 +110,10 @@ CarFlacWidget.schedule(this@PlaybackService)
 command("prev")
 }
 })
-setPlaybackState(
-PlaybackStateCompat.Builder()
-.setActions(
-PlaybackStateCompat.ACTION_PLAY_PAUSE or
-PlaybackStateCompat.ACTION_STOP or
-PlaybackStateCompat.ACTION_SKIP_TO_NEXT or
-PlaybackStateCompat.ACTION_SKIP_TO_PREVIOUS
-)
-.build()
-)
 isActive = true
 }
 live=this
+playbackUpdates.run()
 createNotificationChannel()
 startForeground(
 101,
@@ -126,6 +163,7 @@ private var focused=false
     if(op=="append" || op=="play_next") return NativeEngine.enqueueFile(path,op=="play_next")
     if(op=="clear_queue"){NativeEngine.clearQueue();CarFlacWidget.schedule(this);return true}
     val playing=NativeEngine.pollStatus().startsWith("PLAY|")
+    monitor.post { if (live === this) publishPlaybackState() }
     if(op=="pause" || op=="stop" || (op=="toggle" && playing)){
         resumeOnGain=false
         if(op=="stop")NativeEngine.stop() else NativeEngine.pauseOutput(false)
@@ -161,6 +199,7 @@ return START_STICKY
 override fun onDestroy() {
 live=null
 monitor.removeCallbacks(sample)
+monitor.removeCallbacks(playbackUpdates)
 diagnostic("service_destroy")
 CarFlacWidget.schedule(this)
 NativeEngine.stop()
