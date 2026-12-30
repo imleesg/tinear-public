@@ -14,6 +14,7 @@ fn diag(args: std::fmt::Arguments<'_>) {
     eprintln!("{args}");
 }
 mod dsf;
+mod output_gain;
 mod queue;
 use claxon::FlacReader;
 use jni::objects::{JClass, JString};
@@ -23,6 +24,7 @@ use oboe::{
     AudioOutputCallback, AudioOutputStreamSafe, AudioStream, AudioStreamAsync, AudioStreamBuilder,
     AudioStreamSafe, DataCallbackResult, Output, PerformanceMode, SharingMode, Stereo, StreamState,
 };
+use output_gain::{apply_gain, GainRamp};
 use queue::is_audio;
 use std::collections::VecDeque;
 use std::fs;
@@ -76,19 +78,10 @@ impl SharedAudio {
     }
 }
 
-// Compress only the boosted peaks above the knee, leaving the 0 dB path untouched.
-fn boost_sample(sample: f32, gain: f32) -> f32 {
-    let amplified = sample * gain;
-    let magnitude = amplified.abs();
-    if magnitude <= 0.8 {
-        return amplified;
-    }
-    let excess = magnitude - 0.8;
-    (0.8 + 0.2 * excess / (0.2 + excess)).copysign(amplified)
-}
-
 struct FlacCallback {
     shared: Arc<SharedAudio>,
+    output_gain: GainRamp,
+    sample_rate: u32,
 }
 
 impl AudioOutputCallback for FlacCallback {
@@ -99,7 +92,9 @@ impl AudioOutputCallback for FlacCallback {
         _stream: &mut dyn AudioOutputStreamSafe,
         frames: &mut [(f32, f32)],
     ) -> DataCallbackResult {
+        let target = f32::from_bits(self.shared.output_gain_bits.load(Ordering::Relaxed) as u32);
         if !self.shared.playing.load(Ordering::Relaxed) {
+            self.output_gain = GainRamp::new(target);
             for frame in frames.iter_mut() {
                 *frame = (0.0, 0.0);
             }
@@ -107,7 +102,7 @@ impl AudioOutputCallback for FlacCallback {
         }
 
         let gain = self.shared.duck_gain();
-        let boost = f32::from_bits(self.shared.output_gain_bits.load(Ordering::Relaxed) as u32);
+        self.output_gain.set_target(target, self.sample_rate);
         let mut ring = self.shared.ring.lock().unwrap();
         // 실제로 출력한 프레임만 재생 시간에 반영
         let available = (ring.len() / 2).min(frames.len()) as u64;
@@ -122,11 +117,8 @@ impl AudioOutputCallback for FlacCallback {
         for frame in frames.iter_mut() {
             let l = ring.pop_front().unwrap_or(0.0);
             let r = ring.pop_front().unwrap_or(0.0);
-            *frame = if boost == 1.0 {
-                (l * gain, r * gain)
-            } else {
-                (boost_sample(l, boost) * gain, boost_sample(r, boost) * gain)
-            };
+            let boost = self.output_gain.next_frame();
+            *frame = (apply_gain(l, boost) * gain, apply_gain(r, boost) * gain);
         }
         DataCallbackResult::Continue
     }
@@ -181,6 +173,10 @@ impl PlayerState {
         }
         let callback = FlacCallback {
             shared: Arc::clone(&self.shared),
+            output_gain: GainRamp::new(f32::from_bits(
+                self.shared.output_gain_bits.load(Ordering::Relaxed) as u32,
+            )),
+            sample_rate: target_rate,
         };
         let mut stream = AudioStreamBuilder::default()
             .set_direction::<Output>()

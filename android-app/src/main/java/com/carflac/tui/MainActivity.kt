@@ -415,16 +415,7 @@ private fun readQueue():QueueSnapshot {
             Row(Modifier.fillMaxWidth().padding(horizontal=8.dp),verticalAlignment=Alignment.CenterVertically){
                 Line("재생 대기열  ·  "+queue.paths.size+"곡",Modifier.weight(1f).padding(start=6.dp),ink,17,true)
                 if(queue.paths.isNotEmpty()){
-                    Chip(if (boostDb == 0) "출력 0 dB" else "출력 +$boostDb dB") {
-                boostDb = when (boostDb) {
-                    0 -> 3
-                    3 -> 6
-                    else -> 0
-                }
-                prefs.edit().putInt("output_boost_db", boostDb).apply()
-                NativeEngine.setOutputBoost(boostDb)
-            }
-            Chip("현재곡"){focusTick++}
+                    Chip("현재곡"){focusTick++}
                     Chip("비우기"){confirmClear=true}
                 }
             }
@@ -486,16 +477,21 @@ private fun readQueue():QueueSnapshot {
                         showOptions = false
                         full = true
                     })
-                    DropdownMenuItem(text = { Text(if (boostDb == 0) "출력 0 dB" else "출력 +$boostDb dB") },
-                        onClick = {
-                            boostDb = when (boostDb) {
-                                0 -> 3
-                                3 -> 6
-                                else -> 0
+                    HorizontalDivider()
+                    Text("출력 · 현재 " + if (boostDb == 0) "0 dB" else "+$boostDb dB",
+                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = dim)
+                    for (level in listOf(0, 3, 6)) {
+                        DropdownMenuItem(
+                            text = { Text(if (level == 0) "0 dB" else "+$level dB") },
+                            trailingIcon = { if (level == boostDb) Text("✓", color = mint) },
+                            onClick = {
+                                boostDb = level
+                                prefs.edit().putInt("output_boost_db", level).apply()
+                                NativeEngine.setOutputBoost(level)
                             }
-                            prefs.edit().putInt("output_boost_db", boostDb).apply()
-                            NativeEngine.setOutputBoost(boostDb)
-                        })
+                        )
+                    }
+                    HorizontalDivider()
                     DropdownMenuItem(text = { Text("위젯 추가") }, onClick = {
                         showOptions = false
                         CarFlacWidget.pin(ctx)
