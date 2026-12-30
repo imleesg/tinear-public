@@ -1,0 +1,13 @@
+[package]
+name = "car_flac_core"
+version = "0.1.0"
+edition = "2021"
+
+[lib]
+name = "car_flac_core"
+crate-type = ["cdylib"]
+
+[dependencies]
+claxon = "0.4"
+jni = "0.21"
+oboe = "0.6"
