@@ -4,9 +4,18 @@ TINEAR는 차량에서 사용하기 위해 만든 Android 로컬 음악 플레�
 
 화면과 재생 서비스는 [Kotlin과 Jetpack Compose](android-app/)로 구성되어 있습니다. [Rust 재생 엔진](rust-core/)은 JNI로 연결되며 FLAC 및 DSF 처리와 Oboe를 통한 오디오 출력을 담당합니다.
 
+## 개발 목적
+
+**차량 DSP가 음량과 음색을 조정하고, TINEAR는 올인원에서 음원을 재생해 그 신호를 DSP로 전달합니다.** 차량에 이미 설치된 DSP의 EQ, 크로스오버, 시간 보정 기능을 활용할 수 있도록, TINEAR는 앱 자체의 증폭, EQ, 음량 정규화, 리미터를 적용하지 않는 재생 경로를 지향합니다. 다른 앱이 잠시 오디오 우선권을 요청하면 음량을 낮추는 대신 재생을 일시정지합니다.
+
+- **FLAC**은 PCM으로 무손실 디코딩하고 원본 샘플레이트를 Android 출력 스트림에 요청합니다. 앱 내부에서는 PCM을 부동소수점 형식으로 표현하고 스테레오 스트림으로 전달합니다.
+- **DSF**는 현재 PCM으로 변환해 출력합니다. Android의 공유 오디오 경로, 올인원의 믹서와 연결 방식에 따라 샘플레이트 변환이나 음량 처리가 추가될 수 있습니다. 차량 DSP 입력까지의 비트 퍼펙트 출력은 기기별 확인이 필요합니다.
+
 ## 올인원 설치 및 업데이트
 
 [서명된 APK 다운로드](https://github.com/imleesg/tinear-public/releases/download/v1.13/TINEAR-1.13-signed.apk) · [차량용 업데이트 릴리스](https://github.com/imleesg/tinear-public/releases/tag/v1.13)
+
+아래 설치 절차는 기존 1.13 배포본용입니다. 위의 DSP 출력 정책은 현재 소스에 반영되어 있습니다.
 
 1. 위 링크에서 `TINEAR-1.13-signed.apk`를 다운로드합니다.
 2. APK를 USB 메모리 등으로 올인원에 옮기고, 올인원의 파일 관리자에서 APK를 엽니다.
@@ -36,7 +45,7 @@ APK는 Android 8.0(API 26) 이상에서 실행되며, ARM64(`arm64-v8a`)와 32�
 
 ```bash
 git clone https://github.com/imleesg/tinear-public.git
-cd tinear
+cd tinear-public
 export ANDROID_HOME="$HOME/Android/Sdk"
 ./build.sh
 ```

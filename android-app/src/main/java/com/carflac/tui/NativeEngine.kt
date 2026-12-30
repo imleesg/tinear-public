@@ -11,8 +11,6 @@ external fun pauseOutput(interrupt:Boolean):Boolean
 external fun stop()
 external fun next(): Boolean
 external fun prev(): Boolean
-external fun setOutputBoost(decibels: Int)
-external fun setDucking(ducked: Boolean)
 external fun pollStatus(): String
 external fun queueVersion(): Long
 external fun queueSnapshot(): String

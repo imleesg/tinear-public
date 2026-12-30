@@ -231,7 +231,6 @@ private fun readQueue():QueueSnapshot {
 @Composable private fun Library(refresh:Int,screenActive:Boolean){
     val ctx=LocalContext.current
     val prefs=remember{ctx.getSharedPreferences("library",0)}
-    var boostDb by remember { mutableIntStateOf(prefs.getInt("output_boost_db", 0)) }
     var dir by rememberSaveable{mutableStateOf(prefs.getString("dir","").orEmpty())}
     var full by rememberSaveable{mutableStateOf(false)}
     var queueMode by rememberSaveable{mutableStateOf(false)}
@@ -477,21 +476,6 @@ private fun readQueue():QueueSnapshot {
                         showOptions = false
                         full = true
                     })
-                    HorizontalDivider()
-                    Text("출력 · 현재 " + if (boostDb == 0) "0 dB" else "+$boostDb dB",
-                        Modifier.padding(horizontal = 12.dp, vertical = 8.dp), color = dim)
-                    for (level in listOf(0, 3, 6)) {
-                        DropdownMenuItem(
-                            text = { Text(if (level == 0) "0 dB" else "+$level dB") },
-                            trailingIcon = { if (level == boostDb) Text("✓", color = mint) },
-                            onClick = {
-                                boostDb = level
-                                prefs.edit().putInt("output_boost_db", level).apply()
-                                NativeEngine.setOutputBoost(level)
-                            }
-                        )
-                    }
-                    HorizontalDivider()
                     DropdownMenuItem(text = { Text("위젯 추가") }, onClick = {
                         showOptions = false
                         CarFlacWidget.pin(ctx)

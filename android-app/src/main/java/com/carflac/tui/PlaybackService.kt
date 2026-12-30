@@ -56,7 +56,6 @@ override fun onCreate() {
 super.onCreate()
 diagnostic("service_start v1.12")
 monitor.post(sample)
-NativeEngine.setOutputBoost(getSharedPreferences("library", MODE_PRIVATE).getInt("output_boost_db", 0))
 audioManager = getSystemService(AUDIO_SERVICE) as AudioManager
 focusRequest = AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
 .setAudioAttributes(
@@ -65,6 +64,7 @@ AudioAttributes.Builder()
 .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
 .build()
 )
+.setWillPauseWhenDucked(true)
 .setOnAudioFocusChangeListener { change ->
 diagnostic("audio_focus change=$change")
 handleFocus(change)
@@ -139,16 +139,15 @@ private var focused=false
 @Synchronized private fun handleFocus(change:Int){
     if(live!==this)return
     when(change){
-        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK -> NativeEngine.setDucking(true)
-        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,AudioManager.AUDIOFOCUS_LOSS -> {
+        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT_CAN_DUCK,
+        AudioManager.AUDIOFOCUS_LOSS_TRANSIENT,
+        AudioManager.AUDIOFOCUS_LOSS -> {
             focused=false
             val playing=NativeEngine.pauseOutput(true)
-            resumeOnGain=change==AudioManager.AUDIOFOCUS_LOSS_TRANSIENT && (playing || resumeOnGain)
-            NativeEngine.setDucking(false)
+            resumeOnGain=change!=AudioManager.AUDIOFOCUS_LOSS && (playing || resumeOnGain)
         }
         AudioManager.AUDIOFOCUS_GAIN -> {
             focused=true
-            NativeEngine.setDucking(false)
             val resume=resumeOnGain
             resumeOnGain=false
             if(resume && NativeEngine.pollStatus().startsWith("PAUSE|")){
@@ -175,7 +174,6 @@ private var focused=false
         diagnostic("focus_request result=$result")
         if(result!=AudioManager.AUDIOFOCUS_REQUEST_GRANTED)return false
         focused=true
-        NativeEngine.setDucking(false)
     }
     resumeOnGain=false
     return when(op){

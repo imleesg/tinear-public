@@ -14,7 +14,6 @@ fn diag(args: std::fmt::Arguments<'_>) {
     eprintln!("{args}");
 }
 mod dsf;
-mod output_gain;
 mod queue;
 use claxon::FlacReader;
 use jni::objects::{JClass, JString};
@@ -24,7 +23,6 @@ use oboe::{
     AudioOutputCallback, AudioOutputStreamSafe, AudioStream, AudioStreamAsync, AudioStreamBuilder,
     AudioStreamSafe, DataCallbackResult, Output, PerformanceMode, SharingMode, Stereo, StreamState,
 };
-use output_gain::{apply_gain, GainRamp};
 use queue::is_audio;
 use std::collections::VecDeque;
 use std::fs;
@@ -38,8 +36,6 @@ struct SharedAudio {
     ring: Mutex<VecDeque<f32>>,
     playing: AtomicBool,
     stop_flag: AtomicBool,
-    duck_gain_bits: AtomicU64,
-    output_gain_bits: AtomicUsize,
     sample_rate: AtomicUsize,
     channels: AtomicUsize,
     bits_per_sample: AtomicUsize,
@@ -56,8 +52,6 @@ impl SharedAudio {
             ring: Mutex::new(VecDeque::with_capacity(48_000 * 4)),
             playing: AtomicBool::new(false),
             stop_flag: AtomicBool::new(true),
-            duck_gain_bits: AtomicU64::new(1.0_f64.to_bits()),
-            output_gain_bits: AtomicUsize::new(1.0_f32.to_bits() as usize),
             sample_rate: AtomicUsize::new(48_000),
             channels: AtomicUsize::new(2),
             bits_per_sample: AtomicUsize::new(24),
@@ -67,21 +61,10 @@ impl SharedAudio {
             generation: AtomicU64::new(0),
         }
     }
-
-    fn set_duck_gain(&self, gain: f32) {
-        self.duck_gain_bits
-            .store((gain as f64).to_bits(), Ordering::Relaxed);
-    }
-
-    fn duck_gain(&self) -> f32 {
-        f64::from_bits(self.duck_gain_bits.load(Ordering::Relaxed)) as f32
-    }
 }
 
 struct FlacCallback {
     shared: Arc<SharedAudio>,
-    output_gain: GainRamp,
-    sample_rate: u32,
 }
 
 impl AudioOutputCallback for FlacCallback {
@@ -92,17 +75,13 @@ impl AudioOutputCallback for FlacCallback {
         _stream: &mut dyn AudioOutputStreamSafe,
         frames: &mut [(f32, f32)],
     ) -> DataCallbackResult {
-        let target = f32::from_bits(self.shared.output_gain_bits.load(Ordering::Relaxed) as u32);
         if !self.shared.playing.load(Ordering::Relaxed) {
-            self.output_gain = GainRamp::new(target);
             for frame in frames.iter_mut() {
                 *frame = (0.0, 0.0);
             }
             return DataCallbackResult::Continue;
         }
 
-        let gain = self.shared.duck_gain();
-        self.output_gain.set_target(target, self.sample_rate);
         let mut ring = self.shared.ring.lock().unwrap();
         // 실제로 출력한 프레임만 재생 시간에 반영
         let available = (ring.len() / 2).min(frames.len()) as u64;
@@ -117,8 +96,7 @@ impl AudioOutputCallback for FlacCallback {
         for frame in frames.iter_mut() {
             let l = ring.pop_front().unwrap_or(0.0);
             let r = ring.pop_front().unwrap_or(0.0);
-            let boost = self.output_gain.next_frame();
-            *frame = (apply_gain(l, boost) * gain, apply_gain(r, boost) * gain);
+            *frame = (l, r);
         }
         DataCallbackResult::Continue
     }
@@ -173,10 +151,6 @@ impl PlayerState {
         }
         let callback = FlacCallback {
             shared: Arc::clone(&self.shared),
-            output_gain: GainRamp::new(f32::from_bits(
-                self.shared.output_gain_bits.load(Ordering::Relaxed) as u32,
-            )),
-            sample_rate: target_rate,
         };
         let mut stream = AudioStreamBuilder::default()
             .set_direction::<Output>()
@@ -796,31 +770,6 @@ pub extern "system" fn Java_com_carflac_tui_NativeEngine_prev(
     } else {
         JNI_FALSE
     }
-}
-#[no_mangle]
-pub extern "system" fn Java_com_carflac_tui_NativeEngine_setOutputBoost(
-    _env: JNIEnv,
-    _cls: JClass,
-    decibels: jint,
-) {
-    let gain = 10.0_f32.powf(decibels.clamp(0, 6) as f32 / 20.0);
-    state()
-        .lock()
-        .unwrap()
-        .shared
-        .output_gain_bits
-        .store(gain.to_bits() as usize, Ordering::Relaxed);
-}
-
-#[no_mangle]
-pub extern "system" fn Java_com_carflac_tui_NativeEngine_setDucking(
-    _env: JNIEnv,
-    _cls: JClass,
-    ducked: jboolean,
-) {
-    let st = state().lock().unwrap();
-    st.shared
-        .set_duck_gain(if ducked == JNI_TRUE { 0.25 } else { 1.0 });
 }
 #[no_mangle]
 pub extern "system" fn Java_com_carflac_tui_NativeEngine_pollStatus<'local>(
