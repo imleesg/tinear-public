@@ -13,11 +13,9 @@ TINEAR는 차량에서 사용하기 위해 만든 Android 로컬 음악 플레�
 
 ## 올인원 설치 및 업데이트
 
-[서명된 APK 다운로드](https://github.com/imleesg/tinear-public/releases/download/v1.13/TINEAR-1.13-signed.apk) · [차량용 업데이트 릴리스](https://github.com/imleesg/tinear-public/releases/tag/v1.13)
+[서명된 APK 다운로드](https://github.com/imleesg/tinear-public/releases/download/v1.14/TINEAR-1.14-signed.apk) · [차량용 업데이트 릴리스](https://github.com/imleesg/tinear-public/releases/tag/v1.14)
 
-아래 설치 절차는 기존 1.13 배포본용입니다. 위의 DSP 출력 정책은 현재 소스에 반영되어 있습니다.
-
-1. 위 링크에서 `TINEAR-1.13-signed.apk`를 다운로드합니다.
+1. 위 링크에서 `TINEAR-1.14-signed.apk`를 다운로드합니다.
 2. APK를 USB 메모리 등으로 올인원에 옮기고, 올인원의 파일 관리자에서 APK를 엽니다.
 3. Android가 설치 권한을 요청하면 APK를 연 파일 관리자에 **알 수 없는 앱 설치**를 허용합니다.
 4. **업데이트**를 선택합니다. 기존 TINEAR 1.12 배포본과 동일한 인증서로 서명되어 있어 기존 앱을 삭제하지 않고 덮어 설치할 수 있습니다.
@@ -25,7 +23,7 @@ TINEAR는 차량에서 사용하기 위해 만든 Android 로컬 음악 플레�
 USB 디버깅을 사용하는 경우, APK가 있는 폴더에서 `adb devices`로 올인원 연결을 확인한 뒤 아래 명령을 실행합니다.
 
 ```bash
-adb install -r TINEAR-1.13-signed.apk
+adb install -r TINEAR-1.14-signed.apk
 ```
 
 설치 시 서명이 다르다는 메시지가 나오면, 올인원에 설치된 버전의 배포 출처와 서명을 먼저 확인하세요. Android는 서명이 다른 APK를 기존 앱 위에 설치할 수 없습니다.
@@ -56,6 +54,6 @@ export ANDROID_HOME="$HOME/Android/Sdk"
 | --- | --- |
 | `./build.sh` | 디버그 APK를 `dist/car-flac-tui.apk`에 생성 |
 | `./build.sh install` | 디버그 APK를 빌드하고 `adb`로 연결된 기기에 설치 |
-| `./build.sh release` | 서명되지 않은 APK를 `dist/TINEAR-1.13-release-unsigned.apk`에 생성 |
+| `./build.sh release` | 서명되지 않은 APK를 `dist/TINEAR-1.14-release-unsigned.apk`에 생성 |
 
 기기에 직접 설치하려면 USB 디버깅을 켜고 `adb devices`로 연결을 확인하세요. 앱을 처음 열 때 저장소 접근 권한을 허용하면 음악 폴더를 탐색할 수 있습니다. 서명되지 않은 릴리스 APK는 설치 전에 Android 앱 서명이 필요합니다.

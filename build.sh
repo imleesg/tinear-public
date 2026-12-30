@@ -82,11 +82,11 @@ echo "== APK 빌드"
 if [[ "${1:-}" == "release-local" ]]; then
   (cd "$gradle_dir" && "${gradle_cmd[@]}" :android-app:assembleRelease -PlocalTestSigning=true)
   apk="$gradle_dir/android-app/build/outputs/apk/release/android-app-release.apk"
-  output=dist/TINEAR-1.13-release.apk
+  output=dist/TINEAR-1.14-release.apk
 elif [[ "${1:-}" == "release" ]]; then
   (cd "$gradle_dir" && "${gradle_cmd[@]}" :android-app:assembleRelease)
   apk="$gradle_dir/android-app/build/outputs/apk/release/android-app-release-unsigned.apk"
-  output=dist/TINEAR-1.13-release-unsigned.apk
+  output=dist/TINEAR-1.14-release-unsigned.apk
 else
   (cd "$gradle_dir" && "${gradle_cmd[@]}" assembleDebug)
   apk=$(find "$gradle_dir" -path '*/outputs/apk/debug/*.apk' -print -quit)
