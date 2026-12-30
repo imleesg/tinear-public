@@ -1,5 +1,7 @@
 # TINEAR
 
+[English](README.en.md)
+
 TINEAR는 차량에서 사용하기 위해 만든 Android 로컬 음악 플레이어입니다. 기기의 내부 저장소나 연결된 USB 저장소에서 FLAC과 DSF 파일을 찾아 재생합니다. 폴더 탐색, 재생 대기열, 앨범 아트, 홈 화면 위젯을 지원합니다. 앱은 계정 로그인 없이 사용할 수 있습니다.
 
 화면과 재생 서비스는 [Kotlin과 Jetpack Compose](android-app/)로 구성되어 있습니다. [Rust 재생 엔진](rust-core/)은 JNI로 연결되며 FLAC 및 DSF 처리와 Oboe를 통한 오디오 출력을 담당합니다.
